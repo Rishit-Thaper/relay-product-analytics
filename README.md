@@ -12,6 +12,7 @@ Run setup from the repository root. Use `npm ci` or `pnpm install --frozen-lockf
 
 ```sh
 cp .env.example .env
+printf 'JWT_ACCESS_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
 docker compose up -d --wait postgres redis
 npm ci
 npm run db:migrate
@@ -22,7 +23,7 @@ Run `npm run start:api`, `npm run start:worker`, and `npm start` in separate ter
 
 Open **Funnels** in the sample project to see four actors enter, three start checkout, and two complete a purchase. Open the final shopper’s **User journey** to see how the timeline orders their late-arriving checkout by occurrence time. In your own project, use the dashboard to run the same reports on your events.
 
-The NestJS API listens on port 4000 by default. Set `DATABASE_URL` for both the API and worker, and `REDIS_URL` for the worker. Set `PORT` to change the API's HTTP port. When using a different API origin, set `ANALYTICS_API_URL` in the dashboard's build and start environments so both the ingestion proxy and owner API routes use it. The credentials in `.env.example` are for local development.
+The NestJS API listens on port 4000 by default. Set `DATABASE_URL` for both the API and worker, `JWT_ACCESS_SECRET` for the API, and `REDIS_URL` for the worker. For an existing checkout, add the signing secret to your existing `.env` and rerun the migrations before starting the API. Set `PORT` to change the API's HTTP port. When using a different API origin, set `ANALYTICS_API_URL` in the dashboard's build and start environments so both the ingestion proxy and owner API routes use it. The credentials in `.env.example` are for local development.
 
 ## TypeScript SDK
 
@@ -61,6 +62,8 @@ The following routes are on the NestJS port.
 |---|---|---|
 | `POST /v1/auth/register` | None | `email` and `password` (12–128 characters) |
 | `POST /v1/auth/sign-in` | None | `email` and `password` |
+| `POST /v1/auth/refresh` | Refresh token | |
+| `POST /v1/auth/sign-out` | Refresh token | |
 | `POST /v1/projects` | Session token | `name` |
 | `GET /v1/projects` | Session token | |
 | `POST /v1/projects/:projectId/rotate-key` | Session token | |
@@ -72,7 +75,11 @@ The following routes are on the NestJS port.
 | `GET /v1/projects/:projectId/journey?actor=shopper-1` | Session token | |
 | `GET /health` | None | |
 
-Registration and sign-in return a session token valid for 24 hours. Use it as `Authorization: Bearer …` when calling the API directly. The dashboard stores its own session in an HttpOnly cookie. Project creation and rotation return an ingestion key. The API stores only its hash, and rotating the key revokes the old key.
+Registration and sign-in return a signed `accessToken` valid for up to 15 minutes and an opaque `refreshToken` belonging to a seven-day session. Send the access token as `Authorization: Bearer …` for project and report requests. The `sessionToken` response field is an alias for the access token for existing API callers.
+
+Send the refresh token as the bearer credential to `/v1/auth/refresh` and replace both tokens with the response. PostgreSQL stores the refresh-token hash, and each successful refresh consumes the previous token. A duplicate request within 10 seconds gets `409`. Later reuse of that token revokes the session. Sending the refresh token to `/v1/auth/sign-out` revokes the session and invalidates its access tokens. The dashboard handles refresh through HttpOnly cookies.
+
+Project creation and rotation return a separate ingestion key. The API stores only its hash, and rotating the key revokes the old key.
 
 ```sh
 curl -i http://localhost:4000/v1/events/batch \

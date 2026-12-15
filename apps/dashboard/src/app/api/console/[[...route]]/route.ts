@@ -1,10 +1,8 @@
 import { NextRequest } from 'next/server';
 import { eventNamesSchema, funnelResponseSchema, journeyResponseSchema, trendResponseSchema } from '@/features/analytics/schemas/analytics';
-import { clearSession, setSession } from '@/features/auth/lib/serverAuth';
-import { credentialsSchema, sessionResponseSchema } from '@/features/auth/schemas/auth';
+import { authenticate, refreshSession, signOut } from '@/features/auth/lib/consoleSession';
 import { createProjectSchema, createdProjectSchema, eventFeedSchema, projectsResponseSchema, rotatedKeySchema } from '@/features/projects/schemas/projects';
-import { apiServerRequest } from '@/shared/lib/api/server';
-import { json, parseBody, proxyError, proxyToNest } from '../../_lib/proxyToNest';
+import { json, proxyToNest } from '../../_lib/proxyToNest';
 
 const projectPath = /^projects\/([a-f0-9-]{36})\/(events|rotate-key|event-names|trends|funnel|journey)$/;
 const projectRoutes = {
@@ -18,29 +16,14 @@ const projectRoutes = {
 
 type Context = { params: Promise<{ route?: string[] }> };
 
-async function authenticate(request: NextRequest, path: string) {
-  try {
-    const body = await parseBody(request, credentialsSchema);
-    const { data, status } = await apiServerRequest(path, 'POST', sessionResponseSchema, undefined, body);
-    const reply = json({ accountId: data.accountId }, status);
-    setSession(request, reply, data.sessionToken);
-    return reply;
-  } catch (error) {
-    return proxyError(error);
-  }
-}
-
 async function handler(request: NextRequest, { params }: Context) {
   const path = (await params).route?.join('/') ?? '';
   const method = request.method;
   if (method === 'POST' && !request.headers.get('content-type')?.startsWith('application/json')) {
     return json({ message: 'Use application/json for requests' }, 415);
   }
-  if (method === 'POST' && path === 'sign-out') {
-    const reply = json({ signedOut: true });
-    clearSession(reply);
-    return reply;
-  }
+  if (method === 'POST' && path === 'sign-out') return signOut(request);
+  if (method === 'POST' && path === 'auth/refresh') return refreshSession(request);
   if (method === 'POST' && (path === 'auth/register' || path === 'auth/sign-in')) {
     return authenticate(request, path);
   }

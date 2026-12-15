@@ -1,20 +1,36 @@
 import 'server-only';
 import type { NextRequest, NextResponse } from 'next/server';
+import type { SessionResponse } from '../schemas/auth';
 
-const SESSION_COOKIE = 'relay_session';
-const SESSION_SECONDS = 24 * 60 * 60;
+const ACCESS_COOKIE = 'relay_session';
+const REFRESH_COOKIE = 'relay_refresh';
+const REFRESH_PATH = '/api/console';
 
-export function getServerSession(request: NextRequest) {
-  return request.cookies.get(SESSION_COOKIE)?.value;
+function cookieOptions(request: NextRequest) {
+  return {
+    httpOnly: true, sameSite: 'strict' as const,
+    secure: request.nextUrl.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https',
+  };
 }
 
-export function setSession(request: NextRequest, response: NextResponse, token: string) {
-  response.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true, sameSite: 'strict', path: '/', maxAge: SESSION_SECONDS,
-    secure: request.nextUrl.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https',
+export function getServerSession(request: NextRequest) {
+  return request.cookies.get(ACCESS_COOKIE)?.value;
+}
+
+export function getRefreshToken(request: NextRequest) {
+  return request.cookies.get(REFRESH_COOKIE)?.value;
+}
+
+export function setSession(request: NextRequest, response: NextResponse, tokens: SessionResponse) {
+  const options = cookieOptions(request);
+  response.cookies.set(ACCESS_COOKIE, tokens.accessToken, { ...options, path: '/', maxAge: tokens.expiresIn });
+  response.cookies.set(REFRESH_COOKIE, tokens.refreshToken, {
+    ...options, path: REFRESH_PATH, maxAge: tokens.refreshExpiresIn,
   });
 }
 
-export function clearSession(response: NextResponse) {
-  response.cookies.delete(SESSION_COOKIE);
+export function clearSession(request: NextRequest, response: NextResponse) {
+  const options = { ...cookieOptions(request), maxAge: 0 };
+  response.cookies.set(ACCESS_COOKIE, '', { ...options, path: '/' });
+  response.cookies.set(REFRESH_COOKIE, '', { ...options, path: REFRESH_PATH });
 }

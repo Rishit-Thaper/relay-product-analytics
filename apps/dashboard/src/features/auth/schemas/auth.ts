@@ -7,4 +7,12 @@ export const credentialsSchema = z.object({
 });
 export type Credentials = z.infer<typeof credentialsSchema>;
 
-export const sessionResponseSchema = z.looseObject({ accountId: z.uuid(), sessionToken: z.string().regex(/^ses_[A-Za-z0-9_-]{43}$/) });
+export const sessionResponseSchema = z.looseObject({
+  accountId: z.uuid(),
+  accessToken: z.string().min(1),
+  refreshToken: z.string().regex(/^ref_[A-Za-z0-9_-]{43}$/),
+  expiresIn: z.int().positive(),
+  refreshExpiresIn: z.int().positive(),
+});
+export type SessionResponse = z.infer<typeof sessionResponseSchema>;
+export const signOutResponseSchema = z.object({ signedOut: z.literal(true) });

@@ -6,7 +6,7 @@ Start with the [architecture](architecture.md) for the process and data flow. Us
 
 ## Local workflow
 
-1. Copy `.env.example` to `.env` and start Docker Compose with PostgreSQL and Redis.
+1. Copy `.env.example` to `.env`, set the API's JWT signing secret as shown in the README, and start Docker Compose with PostgreSQL and Redis.
 2. From the repository root, install with `npm ci` or `pnpm install --frozen-lockfile`. Then run `npm run db:migrate` and `npm run build`.
 3. Run `npm run start:api`, `npm run start:worker`, and `npm start` in separate terminals.
 4. Open port 3000. Create a project, open the sample storefront from Project settings, and complete the demo checkout.
@@ -30,6 +30,6 @@ Start with the [architecture](architecture.md) for the process and data flow. Us
 
 ## Maintenance notes
 
-The supplied conventions were adapted in [AGENTS.md](AGENTS.md). Relay uses its existing PostgreSQL driver and SQL migrations, UUIDs, opaque sessions, CSS theme, and versioned API response bodies. It applies class-validator DTOs and response serialization on the backend, and feature-level Zod schemas, React Hook Form, and TanStack Query on the dashboard. Repository-specific framework conventions from the source applications, including the ORM, identity provider, role themes, and external notes vault, do not apply here.
+The supplied conventions were adapted in [AGENTS.md](AGENTS.md). Relay uses PostgreSQL with SQL migrations, UUIDs, signed JWT access paired with opaque refresh credentials, a CSS theme, and versioned API response bodies. It applies class-validator DTOs and response serialization on the backend, and feature-level Zod schemas, React Hook Form, and TanStack Query on the dashboard. Repository-specific framework conventions from the source applications, including the ORM, identity provider, role themes, and external notes vault, do not apply here.
 
 When an event is missing, check the project first, then the API receipt, the Events feed's pending and failed counts, the worker, and finally the report filters. A `202` can precede visibility by design. Sample data, local benchmark results, and Cloud preview access do not describe a public production deployment.

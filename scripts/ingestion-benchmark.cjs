@@ -31,7 +31,7 @@ async function runBenchmark(app, database) {
   const account = await project('/v1/auth/register', {
     email: 'ingestion-benchmark@example.test', password: 'local benchmark password',
   }, undefined, 201);
-  const { id, ingestKey } = await project('/v1/projects', { name: 'Ingestion benchmark' }, account.sessionToken, 201);
+  const { id, ingestKey } = await project('/v1/projects', { name: 'Ingestion benchmark' }, account.accessToken, 201);
   const bodies = Array.from({ length: BATCHES }, (_, batch) => ({
     events: Array.from({ length: EVENTS_PER_BATCH }, (_, index) => ({
       eventId: randomUUID(), name: 'product_viewed', actorId: `actor-${batch * EVENTS_PER_BATCH + index}`,
@@ -88,6 +88,7 @@ async function main() {
     await admin.query(`CREATE SCHEMA ${schema}`);
     await migrate(url.href);
     process.env.DATABASE_URL = url.href;
+    process.env.JWT_ACCESS_SECRET ??= 'relay-local-ingestion-benchmark-only-secret';
     const app = await createApp(false);
     const db = app.get(Database);
     const runtime = startIngestionWorker(db, BENCHMARK_REDIS_URL, schema);

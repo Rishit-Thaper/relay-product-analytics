@@ -9,14 +9,14 @@ Read [architecture.md](architecture.md) for process and data boundaries and [HAN
 - Use `class-validator` and `class-transformer` for backend DTOs. The global validation pipe rejects unknown fields on typed bodies and query objects. Shared validation helpers belong in `src/shared/validation/`.
 - Use the existing PostgreSQL transaction wrapper and SQL migration runner. Preserve per-project write locks, the unique event keys, the lease and retry boundaries, and the separation between API acceptance and worker publication.
 - Preserve the v1 response fields and error statuses. Validate project and event UUIDs at the boundary. Add a new contract version if a change breaks an existing integration.
-- Use opaque owner sessions and write-only project ingestion keys. Resolve owner identity from the session guard. Scope every project read or update to that owner. Resolve ingestion credentials under the staging transaction's project lock.
+- Use signed owner access tokens, rotating opaque refresh tokens with only hashes persisted, and write-only project ingestion keys. Resolve owner identity from the session guard. Scope every project read or update to that owner. Resolve ingestion credentials under the staging transaction's project lock.
 
 ## Next.js
 
 - Keep `src/app/` for routes and layout. Put feature components, hooks, and Zod schemas in `src/features/`. Put reusable UI and API infrastructure in `src/shared/`.
 - Keep authenticated reads client-side behind TanStack Query hooks. Define keys in `src/shared/lib/queryKeys.ts`, invalidate related queries after mutations, and cancel obsolete requests.
 - Validate forms with React Hook Form and Zod. Keep validation schemas in the owning feature and reuse its inferred types. Keep submission and error feedback near the form.
-- The console proxy authenticates routes next to the data and validates responses. Keep owner credentials in the HttpOnly cookie and keep upstream fetch helpers server-only.
+- The console proxy authenticates routes next to the data and validates responses. Keep both owner credentials in HttpOnly cookies and keep upstream fetch helpers server-only.
 - Use the semantic CSS tokens and responsive layouts in `src/theme/`. Keep table overflow inside the panel. Keep sample data clearly labelled and isolated from API results.
 
 ## Verification

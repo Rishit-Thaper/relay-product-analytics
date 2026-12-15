@@ -2,7 +2,7 @@ import 'server-only';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { clearSession, getServerSession } from '@/features/auth/lib/serverAuth';
+import { getServerSession } from '@/features/auth/lib/serverAuth';
 import { messages } from '@/shared/constants/messages';
 import { apiServerRequest, UpstreamError } from '@/shared/lib/api/server';
 
@@ -40,8 +40,6 @@ export async function proxyToNest(
     const result = await apiServerRequest(path, method, schema, session, body);
     return json(result.data, result.status);
   } catch (error) {
-    const reply = proxyError(error);
-    if (reply.status === 401) clearSession(reply);
-    return reply;
+    return proxyError(error);
   }
 }

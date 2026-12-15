@@ -7,8 +7,8 @@ flowchart LR
     App["Instrumented app / sample storefront"] --> SDK["TypeScript SDK"]
     SDK -->|Bearer ingestion key| API["NestJS API"]
     Owner["Project owner"] --> UI["Next.js dashboard"]
-    UI -->|HttpOnly session cookie| BFF["Next.js console proxy"]
-    BFF -->|Bearer owner session| API
+    UI -->|HttpOnly access and refresh cookies| BFF["Next.js console proxy"]
+    BFF -->|Owner bearer token| API
     API -->|Durable acceptance and reports| PG[("PostgreSQL")]
     Worker["Dispatcher and BullMQ worker"] -->|Lease and publish| PG
     Worker <-->|Batch IDs| Redis[("Redis")]
@@ -55,7 +55,7 @@ The dispatcher leases rows using `FOR UPDATE SKIP LOCKED`. A missing queue job b
 
 ## Identity and reports
 
-- Owner credentials use salted password hashes and expiring opaque sessions. PostgreSQL stores the session hash. Next.js keeps the browser's owner session in a strict HttpOnly cookie.
+- Owner credentials use salted password hashes. NestJS signs 15-minute access JWTs and rotates opaque refresh tokens within a seven-day session. PostgreSQL stores the refresh hashes and revocation state. Next.js holds both credentials in strict HttpOnly cookies. The API checks that the session behind a JWT is still active so sign-out takes effect immediately.
 - A project ingestion key is write-only. Rotating it revokes the previous key. The API resolves the key inside the staging transaction.
 - The SDK uses a browser actor ID or an app-supplied stable actor ID. Its queue is in memory and its retry attempts reuse the original event IDs.
 - Trends bucket published events by UTC occurrence date. Funnels use the first selected step in range, strict step ordering, and a deadline measured from entry. Actor journeys show the newest 100 stored events for a single actor in occurrence order.

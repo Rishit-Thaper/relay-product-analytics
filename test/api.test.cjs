@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const { test } = require('node:test');
 const { Client } = require('pg');
+const { JwtService } = require('@nestjs/jwt');
 const { setTimeout: delay } = require('node:timers/promises');
 const migrate = require('../db/migrate.cjs');
 const { createApp } = require('../dist/main.js');
@@ -23,6 +24,7 @@ test('Analytics API against real PostgreSQL and Redis', async t => {
   await admin.query(`CREATE SCHEMA ${schema}`);
   url.searchParams.set('options', `-c search_path=${schema} -c timezone=America/Los_Angeles`);
   process.env.DATABASE_URL = url.href;
+  process.env.JWT_ACCESS_SECRET = 'relay-local-integration-test-signing-secret';
   await migrate(url.href);
   await migrate(url.href);
 
@@ -50,15 +52,16 @@ test('Analytics API against real PostgreSQL and Redis', async t => {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await response.json();
-    assert.equal(response.status, status ?? 200, JSON.stringify(data));
-    return { data, headers: response.headers };
+    const expected = Array.isArray(status) ? status : [status ?? 200];
+    assert.ok(expected.includes(response.status), `HTTP ${response.status} did not match ${expected}`);
+    return { data, headers: response.headers, status: response.status };
   }
 
   async function register(email) {
     const credentials = { email, password: 'example password for local tests' };
     await request('/v1/auth/register', { body: credentials, status: 201 });
     const { data } = await request('/v1/auth/sign-in', { body: credentials });
-    return data.sessionToken;
+    return data.accessToken;
   }
 
   async function project(token, name) {
@@ -99,6 +102,69 @@ test('Analytics API against real PostgreSQL and Redis', async t => {
   const otherOwner = await register('other@example.test');
   const storefront = await project(owner, 'Storefront');
   const other = await project(otherOwner, 'Other project');
+
+  await t.test('rotates hashed refresh tokens and revokes their session on replay', async () => {
+    const { data: first } = await request('/v1/auth/register', {
+      body: { email: 'rotation@example.test', password: 'example password for local tests' }, status: 201,
+    });
+    const jwt = app.get(JwtService);
+    const claims = jwt.verify(first.accessToken);
+    assert.equal(claims.sub, first.accountId);
+    assert.equal(claims.exp - claims.iat, 900);
+    assert.equal(first.sessionToken, first.accessToken);
+    assert.equal(first.refreshExpiresIn, 7 * 24 * 60 * 60);
+
+    const hash = createHash('sha256').update(first.refreshToken).digest('hex');
+    const stored = await db.pool.query('SELECT token_hash FROM refresh_tokens WHERE session_id = $1', [claims.sid]);
+    assert.deepEqual(stored.rows, [{ token_hash: hash }]);
+
+    await request('/v1/projects', { token: first.refreshToken, status: 401 });
+    await request('/v1/auth/refresh', { token: first.accessToken, body: {}, status: 401 });
+    const rotations = await Promise.all([
+      request('/v1/auth/refresh', { token: first.refreshToken, body: {}, status: [200, 409] }),
+      request('/v1/auth/refresh', { token: first.refreshToken, body: {}, status: [200, 409] }),
+    ]);
+    assert.deepEqual(rotations.map(rotation => rotation.status).sort(), [200, 409]);
+    const replacement = rotations.find(rotation => rotation.status === 200).data;
+    assert.notEqual(replacement.refreshToken, first.refreshToken);
+    assert.notEqual(replacement.accessToken, first.accessToken);
+    assert.equal(jwt.verify(replacement.accessToken).sid, claims.sid);
+    await request('/v1/projects', { token: replacement.accessToken });
+
+    await db.pool.query("UPDATE refresh_tokens SET used_at = now() - interval '11 seconds' WHERE token_hash = $1", [hash]);
+    await request('/v1/auth/refresh', { token: first.refreshToken, body: {}, status: 401 });
+    await request('/v1/auth/refresh', { token: replacement.refreshToken, body: {}, status: 401 });
+    await request('/v1/projects', { token: replacement.accessToken, status: 401 });
+    await request('/v1/projects', { token: first.accessToken, status: 401 });
+  });
+
+  await t.test('rejects expired access and refresh credentials and revokes tokens on sign-out', async () => {
+    const credentials = { email: 'expiry@example.test', password: 'example password for local tests' };
+    const { data: first } = await request('/v1/auth/register', { body: credentials, status: 201 });
+    const jwt = app.get(JwtService);
+    const { sub, sid } = jwt.verify(first.accessToken);
+    const expired = jwt.sign({ sub, sid }, { expiresIn: -1 });
+    await request('/v1/projects', { token: expired, status: 401 });
+    await request('/v1/projects', { token: first.accessToken });
+    await db.pool.query("UPDATE refresh_sessions SET expires_at = now() - interval '1 second' WHERE id = $1", [sid]);
+    await request('/v1/auth/refresh', { token: first.refreshToken, body: {}, status: 401 });
+
+    const { data: second } = await request('/v1/auth/sign-in', { body: credentials });
+    await request('/v1/auth/sign-out', { token: second.refreshToken, body: {} });
+    await request('/v1/auth/sign-out', { token: second.refreshToken, body: {} });
+    await request('/v1/projects', { token: second.accessToken, status: 401 });
+    await request('/v1/auth/refresh', { token: second.refreshToken, body: {}, status: 401 });
+  });
+
+  await t.test('honors legacy sessions until expiry or explicit sign-out', async () => {
+    const token = 'ses_' + randomBytes(32).toString('base64url');
+    const hash = createHash('sha256').update(token).digest('hex');
+    await db.pool.query(`INSERT INTO sessions (token_hash, account_id, expires_at)
+      SELECT $1, id, now() + interval '1 minute' FROM accounts WHERE email = 'owner@example.test'`, [hash]);
+    await request('/v1/projects', { token });
+    await request('/v1/auth/sign-out', { token, body: {} });
+    await request('/v1/projects', { token, status: 401 });
+  });
 
   await t.test('rejects invalid batches atomically', async () => {
     await submit(storefront.ingestKey, [event, { ...event, eventId: 'invalid' }], 400);

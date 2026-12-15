@@ -1,9 +1,9 @@
 # Next.js console proxy
 
-**Source** [console route](../../apps/dashboard/src/app/api/console/), [proxy handlers](../../apps/dashboard/src/app/api/_lib/), and [server auth](../../apps/dashboard/src/features/auth/lib/serverAuth.ts)
+**Source** [console route](../../apps/dashboard/src/app/api/console/), [proxy helpers](../../apps/dashboard/src/app/api/_lib/), and [server auth](../../apps/dashboard/src/features/auth/lib/)
 
-Browser hooks call the same-origin `/api/console/*` routes. The route allowlist chooses the upstream path, method, and permitted query fields. The common helper reads the HttpOnly session, validates relevant request bodies with Zod, calls NestJS, validates the upstream response, and sends a private no-store reply. The route forwards upstream HTTP errors. An expired owner session clears the cookie and causes the client to recheck project access.
+Browser hooks call the same-origin `/api/console/*` routes. The route allowlist chooses the upstream path, method, and permitted query fields. The common helper reads the access cookie, validates request bodies and responses with Zod, calls NestJS, and sends a private no-store reply. NestJS verifies owner credentials and ownership on every protected call.
 
-The auth handlers exchange credentials with NestJS and return only the account ID to browser JavaScript. The bearer value stays in the cookie. NestJS still authenticates each protected request and checks owner access. The public ingestion rewrite is separate and uses an ingestion key directly.
+The auth routes exchange credentials with NestJS and set secure-on-HTTPS, strict HttpOnly cookies for the access JWT and refresh token. The browser JavaScript receives the account ID. After an unauthorized protected request, the shared client coordinates one refresh per tab and retries the request once it has a new access cookie. If another tab has rotated the credential, the client briefly retries with the browser's updated cookies. Sign-out revokes the upstream session before clearing cookies.
 
-Keep changes to `ANALYTICS_API_URL` consistent across Next.js build and runtime. Verify unauthenticated reads, valid session forwarding, and the direct storefront ingestion path.
+Keep changes to `ANALYTICS_API_URL` consistent across Next.js build and runtime. Verify sign-in, expiration and refresh, sign-out, and the separate storefront path that sends events with an ingestion key.

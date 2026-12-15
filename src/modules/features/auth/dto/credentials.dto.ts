@@ -15,4 +15,8 @@ export class CredentialsDto {
 export class SessionResponseDto {
   @Expose() accountId!: string;
   @Expose() sessionToken!: string;
+  @Expose() accessToken!: string;
+  @Expose() refreshToken!: string;
+  @Expose() expiresIn!: number;
+  @Expose() refreshExpiresIn!: number;
 }
