@@ -1,0 +1,26 @@
+{
+  "name": "@relay/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0 --port 3000",
+    "dev": "next dev --hostname 0.0.0.0 --port 3000"
+  },
+  "dependencies": {
+    "@relay/analytics-sdk": "0.1.0",
+    "lucide-react": "^0.577.0",
+    "next": "^16.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@tanstack/react-query": "^5",
+    "react-hook-form": "^7",
+    "@hookform/resolvers": "^5",
+    "zod": "^4",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
+}

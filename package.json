@@ -1,0 +1,43 @@
+{
+  "name": "product-analytics",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/sdk",
+    "apps/dashboard"
+  ],
+  "scripts": {
+    "build": "npm run build:api && npm run build:sdk && npm run build:web",
+    "build:api": "tsc",
+    "build:sdk": "npm run build --workspace @relay/analytics-sdk",
+    "build:web": "npm run build --workspace @relay/dashboard",
+    "start": "npm run start:web",
+    "start:api": "node --env-file-if-exists=.env dist/main.js",
+    "start:worker": "node --env-file-if-exists=.env dist/worker.js",
+    "replay:batch": "node --env-file-if-exists=.env scripts/replay-batch.cjs",
+    "start:web": "npm run start --workspace @relay/dashboard",
+    "dev:web": "npm run dev --workspace @relay/dashboard",
+    "db:migrate": "node --env-file-if-exists=.env db/migrate.cjs",
+    "test": "npm run build:api && npm run build:sdk && node --test test/*.test.cjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "bullmq": "^5.58.0",
+    "ioredis": "^5.7.0",
+    "pg": "^8.16.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "class-validator": "^0.14.2",
+    "class-transformer": "^0.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "~5.9.0"
+  }
+}

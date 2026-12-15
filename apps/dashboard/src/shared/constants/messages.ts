@@ -1,0 +1,17 @@
+export const messages = {
+  invalidRequest: 'Check your input and try again.',
+  unavailable: 'The analytics API is unavailable. Please try again.',
+  badResponse: 'The analytics API returned an unexpected response.',
+  signInRequired: 'Sign in to manage projects.',
+  loginFailed: 'The email or password could not be verified.',
+  accountExists: 'An account with that email already exists.',
+  projectMissing: 'The project could not be found.',
+  range: 'Choose an ordered date range of at most 90 days.',
+  eventName: 'Enter an event name with at most 100 characters.',
+  actor: 'Enter an actor ID with at most 200 characters.',
+  email: 'Enter a valid email address.',
+  password: 'Use a password with 12 to 128 characters.',
+  projectName: 'Enter a project name with 1 to 80 characters.',
+  ingestKey: 'Enter a valid project ingestion key.',
+  window: 'Enter a conversion window of 1 to 168 hours.',
+} as const;
