@@ -7,7 +7,7 @@ Start with the [architecture](architecture.md) for the process and data flow. Us
 ## Local workflow
 
 1. Copy `.env.example` to `.env` and start Docker Compose with PostgreSQL and Redis.
-2. Run `npm ci`, `npm run db:migrate`, and `npm run build`.
+2. From the repository root, install with `npm ci` or `pnpm install --frozen-lockfile`. Then run `npm run db:migrate` and `npm run build`.
 3. Run `npm run start:api`, `npm run start:worker`, and `npm start` in separate terminals.
 4. Open port 3000. Create a project, open the sample storefront from Project settings, and complete the demo checkout.
 5. Open Events, follow an actor into User journey, and run the checkout funnel. With a fresh project and a single completed checkout, each funnel step should show one actor.

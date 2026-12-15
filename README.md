@@ -8,6 +8,8 @@ See the [architecture](architecture.md) and [project and module handoffs](HANDOF
 
 Use Node.js 22 or newer and Docker Compose. The local PostgreSQL and Redis services bind to ports 55432 and 56379.
 
+Run setup from the repository root. Use `npm ci` or `pnpm install --frozen-lockfile` to install the workspace dependencies. Both commands link the private `@relay/analytics-sdk` package from `packages/sdk`. The build compiles the SDK before the dashboard.
+
 ```sh
 cp .env.example .env
 docker compose up -d --wait postgres redis

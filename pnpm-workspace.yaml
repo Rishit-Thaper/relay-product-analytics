@@ -1,0 +1,9 @@
+packages:
+  - apps/dashboard
+  - packages/sdk
+
+linkWorkspacePackages: true
+
+allowBuilds:
+  # BullMQ can use msgpackr's JavaScript implementation.
+  msgpackr-extract: false

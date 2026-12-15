@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createAnalytics } = require('@relay/analytics-sdk');
+const { createAnalytics } = require('../packages/sdk');
 
 const options = {
   endpoint: 'https://analytics.example.test/v1/events/batch',
